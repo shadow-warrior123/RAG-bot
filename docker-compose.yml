@@ -1,0 +1,94 @@
+# ===========================================
+# LLM-Based Intelligent System
+# Docker Compose Configuration
+# ===========================================
+
+version: '3.8'
+
+services:
+  # Main API Service
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: production
+    container_name: llm-intelligent-system
+    ports:
+      - "${API_PORT:-8000}:8000"
+    environment:
+      - MODEL_NAME=${MODEL_NAME:-microsoft/DialoGPT-medium}
+      - EMBEDDING_MODEL=${EMBEDDING_MODEL:-sentence-transformers/all-MiniLM-L6-v2}
+      - CHROMA_PERSIST_DIR=/app/data/chroma_db
+      - API_HOST=0.0.0.0
+      - API_PORT=8000
+      - DEBUG=${DEBUG:-false}
+      - HF_TOKEN=${HF_TOKEN:-}
+      - OPENAI_API_KEY=${OPENAI_API_KEY:-}
+    volumes:
+      # Persistent storage for documents and vector DB
+      - ./data:/app/data
+      # Models cache
+      - model-cache:/home/appuser/.cache/huggingface
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/api/v1/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
+
+  # Development Service (with hot reload)
+  api-dev:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: development
+    container_name: llm-system-dev
+    ports:
+      - "${API_PORT:-8000}:8000"
+    environment:
+      - DEBUG=true
+      - MODEL_NAME=${MODEL_NAME:-microsoft/DialoGPT-medium}
+      - EMBEDDING_MODEL=${EMBEDDING_MODEL:-sentence-transformers/all-MiniLM-L6-v2}
+      - CHROMA_PERSIST_DIR=/app/data/chroma_db
+    volumes:
+      # Mount source code for hot reload
+      - .:/app
+      - ./data:/app/data
+      - model-cache:/home/appuser/.cache/huggingface
+    profiles:
+      - dev
+
+  # GPU-enabled Service
+  api-gpu:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: gpu
+    container_name: llm-system-gpu
+    ports:
+      - "${API_PORT:-8000}:8000"
+    environment:
+      - MODEL_NAME=${MODEL_NAME:-microsoft/DialoGPT-medium}
+      - EMBEDDING_MODEL=${EMBEDDING_MODEL:-sentence-transformers/all-MiniLM-L6-v2}
+      - CHROMA_PERSIST_DIR=/app/data/chroma_db
+    volumes:
+      - ./data:/app/data
+      - model-cache:/root/.cache/huggingface
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+    profiles:
+      - gpu
+
+volumes:
+  model-cache:
+    name: llm-system-model-cache
+
+networks:
+  default:
+    name: llm-system-network

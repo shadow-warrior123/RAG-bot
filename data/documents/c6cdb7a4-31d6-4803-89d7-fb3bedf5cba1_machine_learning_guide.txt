@@ -1,0 +1,4 @@
+Machine Learning Guide
+Machine learning is a subset of artificial intelligence.
+RAG stands for Retrieval-Augmented Generation.
+It helps LLMs provide context-aware answers.
